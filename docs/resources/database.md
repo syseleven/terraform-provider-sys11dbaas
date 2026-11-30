@@ -195,10 +195,13 @@ Read-Only:
 <a id="nestedatt--application_config--recovery"></a>
 ### Nested Schema for `application_config.recovery`
 
+Required:
+
+- `source` (String) UUID of the source database.
+
 Optional:
 
 - `exclusive` (Boolean) Set to true, when the given target should be excluded.
-- `source` (String) UUID of the source database.
 - `target_lsn` (String) LSN of the write-ahead log location up to which recovery will proceed. target_* parameters are mutually exclusive.
 - `target_name` (String) Named restore point (created with pg_create_restore_point()) to which recovery will proceed. target_* parameters are mutually exclusive.
 - `target_time` (String) Time stamp up to which recovery will proceed, expressed in RFC 3339 format. target_* parameters are mutually exclusive.
