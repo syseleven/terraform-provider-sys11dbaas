@@ -878,15 +878,11 @@ func schemaV0(ctx context.Context) schema.Schema {
 						},
 					},
 					"password": schema.StringAttribute{
-						Optional:    true,
-						Computed:    true,
+						Required:    true,
 						Sensitive:   true,
 						Description: "Password for the admin user.",
 						Validators: []validator.String{
 							stringvalidator.LengthAtLeast(16),
-						},
-						PlanModifiers: []planmodifier.String{
-							stringplanmodifier.UseStateForUnknown(),
 						},
 					},
 					"recovery": schema.SingleNestedAttribute{
