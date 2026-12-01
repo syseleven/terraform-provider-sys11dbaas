@@ -263,8 +263,7 @@ func TestDatabaseCheckCompatibilityWithRelease(t *testing.T) {
 			{
 				ExternalProviders: map[string]resource.ExternalProvider{
 					"sys11dbaas": {
-						Source:            "syseleven/sys11dbaas",
-						VersionConstraint: "0.3.4",
+						Source: "syseleven/sys11dbaas",
 					},
 				},
 				Config: providerConfig + fmt.Sprintf(`
