@@ -928,9 +928,6 @@ func schemaV0(ctx context.Context) schema.Schema {
 									int64validator.Between(7, 90),
 								},
 								Default: int64default.StaticInt64(7),
-								PlanModifiers: []planmodifier.Int64{
-									int64planmodifier.UseStateForUnknown(),
-								},
 							},
 							"schedule": schema.SingleNestedAttribute{
 								Attributes: map[string]schema.Attribute{
@@ -1129,18 +1126,20 @@ func schemaV0(ctx context.Context) schema.Schema {
 				Required: true,
 			},
 			"created_at": schema.StringAttribute{
+				//Read only
 				CustomType:  timetypes.RFC3339Type{},
 				Computed:    true,
 				Description: "Date when the database was created.",
 				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
+					stringplanmodifier.UseNonNullStateForUnknown(),
 				},
 			},
 			"created_by": schema.StringAttribute{
+				//Read only
 				Computed:    true,
 				Description: "Initial creator of the database.",
 				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
+					stringplanmodifier.UseNonNullStateForUnknown(),
 				},
 			},
 			"description": schema.StringAttribute{
@@ -1150,25 +1149,18 @@ func schemaV0(ctx context.Context) schema.Schema {
 				Validators: []validator.String{
 					stringvalidator.LengthBetween(0, 128),
 				},
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
 				Default: stringdefault.StaticString(""),
 			},
 			"last_modified_at": schema.StringAttribute{
+				//Read only
 				CustomType:  timetypes.RFC3339Type{},
 				Computed:    true,
 				Description: "Date when the database was last modified.",
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
 			},
 			"last_modified_by": schema.StringAttribute{
+				//Read only
 				Computed:    true,
 				Description: "User who last changed the database.",
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
 			},
 			"name": schema.StringAttribute{
 				Required:    true,
@@ -1232,7 +1224,8 @@ func schemaV0(ctx context.Context) schema.Schema {
 						Description:        "List of IP addresses, that should be allowed to connect to the database.",
 					},
 					"region": schema.StringAttribute{
-						Optional:    true,
+						Optional: true,
+						// Computed because we potentially set this automatically for the user based on the provider config
 						Computed:    true,
 						Description: "Region for the database. If omitted the provider region will be used instead.",
 						Validators: []validator.String{
@@ -1249,31 +1242,26 @@ func schemaV0(ctx context.Context) schema.Schema {
 				Required: true,
 			},
 			"status": schema.StringAttribute{
+				//Read only
 				Computed:    true,
 				Description: "Overall status of the database.",
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
 			},
 			"phase": schema.StringAttribute{
+				//Read only
 				Computed:    true,
 				Description: "Detailed status of the database.",
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
 			},
 			"resource_status": schema.StringAttribute{
+				//Read only
 				Computed:    true,
 				Description: "Sync status of the database.",
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
 			},
 			"uuid": schema.StringAttribute{
+				//Read only
 				Computed:    true,
 				Description: "UUID of the database.",
 				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
+					stringplanmodifier.UseNonNullStateForUnknown(),
 				},
 			},
 		},
@@ -1435,6 +1423,7 @@ func psqlGetResponseToModel(ctx context.Context, db database.PostgreSQLGetRespon
 		applicationConfig.Parameters = objectValue
 	}
 
+	// Set refreshed Read only Attributes to State
 	model.Uuid = types.StringValue(db.Uuid)
 	model.Name = types.StringValue(db.Name)
 	model.Description = types.StringPointerValue(db.Description)
