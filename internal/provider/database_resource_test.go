@@ -19,25 +19,28 @@ func TestDatabaseResource(t *testing.T) {
 			{
 				Config: providerConfig + fmt.Sprintf(`
 resource "sys11dbaas_database" "test" {
-  name = "%s"
-  application_config = {
-    instances = 1
-    type      = "postgresql"
-    version   = 17.4
-    password = "test_test_test_test"
-    public_networking = {
-      enabled            = true
-      allowed_cidrs = [
-      	"0.0.0.0/0"
-      ]
-    }
-  }
+	name = "%s"
+	application_config = {
+		instances = 1
+		type      = "postgresql"
+		version   = 17.4
+		password  = "test_test_test_test"
+		private_networking = {
+				enabled = false
+		}
+		public_networking = {
+			enabled       = true
+			allowed_cidrs = [
+				"0.0.0.0/0"
+			]
+		}
+	}
 
-  service_config = {
-    disksize   = 25
-    flavor     = "SCS-2V-4-50n"
-    region     = "dus2"
-  }
+	service_config = {
+		disksize   = 25
+		flavor     = "SCS-2V-4-50n"
+		region     = "dus2"
+	}
 }
 `, resourceName),
 				Check: resource.ComposeAggregateTestCheckFunc(
@@ -75,25 +78,28 @@ resource "sys11dbaas_database" "test" {
 			{
 				Config: providerConfig + fmt.Sprintf(`
 resource "sys11dbaas_database" "test" {
-  name = "%s"
-  application_config = {
-    instances = 1
-    type      = "postgresql"
-    version = 17.4
-    password = "test_test_test_test"
-    public_networking = {
-      enabled            = true
-      allowed_cidrs      = [
-        "1.1.1.1/32"
-      ]
-    }
-  }
-  	
-  service_config = {
-    disksize   = 25
-    flavor     = "SCS-2V-4-50n"
-    region     = "dus2"
-  }
+	name = "%s"
+	application_config = {
+		instances = 1
+		type      = "postgresql"
+		version   = 17.4
+		password  = "test_test_test_test"
+		private_networking = {
+				enabled = false
+		}
+		public_networking = {
+			enabled            = true
+			allowed_cidrs      = [
+				"1.1.1.1/32"
+			]
+		}
+	}
+		
+	service_config = {
+		disksize   = 25
+		flavor     = "SCS-2V-4-50n"
+		region     = "dus2"
+	}
 }
 `, resourceName),
 				Check: resource.ComposeAggregateTestCheckFunc(
@@ -116,20 +122,26 @@ func TestDatabaseResourceWithNetworkMigration(t *testing.T) {
 			{
 				Config: providerConfig + fmt.Sprintf(`
 resource "sys11dbaas_database" "test" {
-  name = "%s"
-  application_config = {
-    instances = 1
-    type      = "postgresql"
-    version   = 17.4
-    password = "test_test_test_test"
-  }
+	name = "%s"
+	application_config = {
+		instances = 1
+		type      = "postgresql"
+		version   = 17.4
+		password  = "test_test_test_test"
+		private_networking = {
+				enabled = false
+		}
+		public_networking = {
+				enabled = true
+		}
+	}
 
-  service_config = {
-    disksize   = 25
-    flavor     = "SCS-2V-4-50n"
-    region     = "dus2"
-    remote_ips = ["0.0.0.0/0"]
-  }
+	service_config = {
+		disksize   = 25
+		flavor     = "SCS-2V-4-50n"
+		region     = "dus2"
+		remote_ips = ["0.0.0.0/0"]
+	}
 }
 `, resourceName),
 				Check: resource.ComposeAggregateTestCheckFunc(
@@ -153,24 +165,27 @@ resource "sys11dbaas_database" "test" {
 			{
 				Config: providerConfig + fmt.Sprintf(`
 resource "sys11dbaas_database" "test" {
-  name = "%s"
-  application_config = {
-    instances = 1
-    type      = "postgresql"
-    version = 17.4
-    password = "test_test_test_test"
+	name = "%s"
+	application_config = {
+		instances = 1
+		type      = "postgresql"
+		version   = 17.4
+		password  = "test_test_test_test"
 
-    public_networking = {
-        enabled = true
-        allowed_cidrs = ["0.0.0.0/0"]
-    }
-  }
-  	
-  service_config = {
-    disksize   = 25
-    flavor     = "SCS-2V-4-50n"
-    region     = "dus2"
-  }
+		private_networking = {
+				enabled = false
+		}
+		public_networking = {
+				enabled       = true
+				allowed_cidrs = ["0.0.0.0/0"]
+		}
+	}
+		
+	service_config = {
+		disksize = 25
+		flavor   = "SCS-2V-4-50n"
+		region   = "dus2"
+	}
 }
 `, resourceName),
 				Check: resource.ComposeAggregateTestCheckFunc(
@@ -199,7 +214,13 @@ resource "sys11dbaas_database" "test" {
     instances = 1
     type      = "postgresql"
     version   = 17.4
-    password = "test_test_test_test"
+    password  = "test_test_test_test"
+		private_networking = {
+				enabled = false
+		}
+		public_networking = {
+				enabled = true
+		}
   }
 
   service_config = {
@@ -230,20 +251,26 @@ resource "sys11dbaas_database" "test" {
 			{
 				Config: providerConfig + fmt.Sprintf(`
 resource "sys11dbaas_database" "test" {
-  name = "%s"
-  application_config = {
-    instances = 1
-    type      = "postgresql"
-    version = 17.4
-    password = "test_test_test_test"
-  }
-  	
-  service_config = {
-    disksize   = 25
-    flavor     = "SCS-2V-4-50n"
-    region     = "dus2"
-    remote_ips = ["1.1.1.1/32"]
-  }
+	name = "%s"
+	application_config = {
+		instances = 1
+		type      = "postgresql"
+		version   = 17.4
+		password  = "test_test_test_test"
+		private_networking = {
+				enabled = false
+		}
+		public_networking = {
+				enabled = true
+		}
+	}
+		
+	service_config = {
+		disksize   = 25
+		flavor     = "SCS-2V-4-50n"
+		region     = "dus2"
+		remote_ips = ["1.1.1.1/32"]
+	}
 }
 `, resourceName),
 				Check: resource.ComposeAggregateTestCheckFunc(
@@ -268,20 +295,20 @@ func TestDatabaseCheckCompatibilityWithRelease(t *testing.T) {
 				},
 				Config: providerConfig + fmt.Sprintf(`
 resource "sys11dbaas_database" "test" {
-  name = "%s"
-  application_config = {
-    instances = 1
-    type      = "postgresql"
-    version   = 17.4
-    password = "test_test_test_test"
-  }
+	name = "%s"
+	application_config = {
+		instances = 1
+		type      = "postgresql"
+		version   = 17.4
+		password  = "test_test_test_test"
+	}
 
-  service_config = {
-    disksize   = 25
-    flavor     = "SCS-2V-4-50n"
-    region     = "dus2"
-    remote_ips = ["0.0.0.0/0"]
-  }
+	service_config = {
+		disksize   = 25
+		flavor     = "SCS-2V-4-50n"
+		region     = "dus2"
+		remote_ips = ["0.0.0.0/0"]
+	}
 }
 `, resourceName),
 				Check: resource.ComposeAggregateTestCheckFunc(
@@ -305,20 +332,26 @@ resource "sys11dbaas_database" "test" {
 				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 				Config: providerConfig + fmt.Sprintf(`
 resource "sys11dbaas_database" "test" {
-  name = "%s"
-  application_config = {
-    instances = 1
-    type      = "postgresql"
-    version = 17.4
-    password = "test_test_test_test"
-  }
-  	
-  service_config = {
-    disksize   = 25
-    flavor     = "SCS-2V-4-50n"
-    region     = "dus2"
-    remote_ips = ["1.1.1.1/32"]
-  }
+	name = "%s"
+	application_config = {
+		instances = 1
+		type      = "postgresql"
+		version   = 17.4
+		password  = "test_test_test_test"
+		private_networking = {
+				enabled = false
+		}
+		public_networking = {
+				enabled = true
+		}
+	}
+		
+	service_config = {
+		disksize   = 25
+		flavor     = "SCS-2V-4-50n"
+		region     = "dus2"
+		remote_ips = ["1.1.1.1/32"]
+	}
 }
 `, resourceName),
 				Check: resource.ComposeAggregateTestCheckFunc(
@@ -346,23 +379,27 @@ func TestDatabaseResource_RegionFallback(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: testAccProviderConfig("ham1") + `
-					resource "sys11dbaas_database" "test" {
-					  name = "test"
-					  application_config = {
-					    instances = 1
-					    type      = "postgresql"
-					    version = 17.4
-					    password = "test_test_test_test"
-					    public_networking = {
-					      enabled            = true
-					    }
-					  }
-  	
-					  service_config = {
-					    disksize   = 25
-					    flavor     = "SCS-2V-4-50n"
-					  }
-					}
+resource "sys11dbaas_database" "test" {
+	name = "test"
+	application_config = {
+		instances = 1
+		type      = "postgresql"
+		version   = 17.4
+		password  = "test_test_test_test"
+		private_networking = {
+			enabled = false
+		}
+		public_networking = {
+			enabled       = true
+			allowed_cidrs = ["0.0.0.0/0"]
+		}
+	}
+
+	service_config = {
+		disksize   = 25
+		flavor     = "SCS-2V-4-50n"
+	}
+}
 				`,
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("sys11dbaas_database.test", "service_config.region", "ham1"),
@@ -376,24 +413,28 @@ func TestDatabaseResource_RegionFallback(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: testAccProviderConfig("ham1") + `
-					resource "sys11dbaas_database" "test" {
-					  name = "test"
-					  application_config = {
-					    instances = 1
-					    type      = "postgresql"
-					    version = 17.4
-					    password = "test_test_test_test"
-					    public_networking = {
-					      enabled            = true
-					    }
-					  }
-  	
-					  service_config = {
-					    disksize   = 25
-					    region     = "dus2"
-					    flavor     = "SCS-2V-4-50n"
-					  }
-					}
+resource "sys11dbaas_database" "test" {
+	name = "test"
+	application_config = {
+		instances = 1
+		type      = "postgresql"
+		version   = 17.4
+		password  = "test_test_test_test"
+		private_networking = {
+			enabled = false
+		}
+		public_networking = {
+			enabled = true
+			allowed_cidrs = ["0.0.0.0/0"]
+		}
+	}
+
+	service_config = {
+		disksize   = 25
+		region     = "dus2"
+		flavor     = "SCS-2V-4-50n"
+	}
+}
 				`,
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("sys11dbaas_database.test", "service_config.region", "dus2"),
@@ -407,23 +448,27 @@ func TestDatabaseResource_RegionFallback(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: `
-					resource "sys11dbaas_database" "test" {
-					  name = "test3"
-					  application_config = {
-					    instances = 1
-					    type      = "postgresql"
-					    version = 17.4
-					    password = "test_test_test_test"
-					    public_networking = {
-					      enabled            = true
-					    }
-					  }
-  	
-					  service_config = {
-					    disksize   = 25
-					    flavor     = "SCS-2V-4-50n"
-					  }
-					}
+resource "sys11dbaas_database" "test" {
+	name = "test3"
+	application_config = {
+		instances = 1
+		type      = "postgresql"
+		version   = 17.4
+		password  = "test_test_test_test"
+		private_networking = {
+			enabled = false
+		}
+		public_networking = {
+			enabled       = true
+			allowed_cidrs = ["0.0.0.0/0"]
+		}
+	}
+
+	service_config = {
+		disksize   = 25
+		flavor     = "SCS-2V-4-50n"
+	}
+}
 				`,
 				ExpectError: regexp.MustCompile("Missing Region Configuration"),
 			},
@@ -444,17 +489,21 @@ resource "sys11dbaas_database" "recovery_source" {
 	name = "%s"
 	application_config = {
 		instances = 1
-		type			= "postgresql"
-		version		= 17.4
-		password	= "test_test_test_test"
+		type      = "postgresql"
+		version   = 17.4
+		password  = "test_test_test_test"
+		private_networking = {
+			enabled = false
+		}
 		public_networking = {
-			enabled	= true
+			enabled	      = true
+			allowed_cidrs = ["0.0.0.0/0"]
 		}
 	}
 	service_config = {
-		disksize	= 25
-		flavor		= "SCS-2V-4-50n"
-		region		= "dus2"
+		disksize = 25
+		flavor   = "SCS-2V-4-50n"
+		region   = "dus2"
 	}
 }
 `, resourceNameSource),
@@ -470,41 +519,49 @@ resource "sys11dbaas_database" "recovery_source" {
 	name = "%s"
 	application_config = {
 		instances = 1
-		type			= "postgresql"
-		version		= 17.4
-		password	= "test_test_test_test"
+		type      = "postgresql"
+		version   = 17.4
+		password  = "test_test_test_test"
+		private_networking = {
+			enabled = false
+		}
 		public_networking = {
 			enabled	= true
+			allowed_cidrs = ["0.0.0.0/0"]
 		}
 	}
 	service_config = {
-		disksize	= 25
-		flavor		= "SCS-2V-4-50n"
-		region		= "dus2"
+		disksize = 25
+		flavor   = "SCS-2V-4-50n"
+		region   = "dus2"
 	}
 }
 	resource "sys11dbaas_database" "recovery" {
 	name = "%s"
 	application_config = {
 		instances = 1
-		type			= "postgresql"
-		version		= 17.4
-		password	= "test_test_test_test"
-		recovery	= {
-			source			= resource.sys11dbaas_database.recovery_source.uuid
-			target_time	= "2026-11-18T16:24:00.000Z"
-			target_name	= "restore_point"
-			target_lsn	= "000000010000000000000001"
-			target_xid	= "1004"
+		type      = "postgresql"
+		version   = 17.4
+		password  = "test_test_test_test"
+		recovery = {
+			source      = resource.sys11dbaas_database.recovery_source.uuid
+			target_time = "2026-11-18T16:24:00.000Z"
+			target_name = "restore_point"
+			target_lsn  = "000000010000000000000001"
+			target_xid  = "1004"
+		}
+		private_networking = {
+			enabled = false
 		}
 		public_networking = {
-			enabled	= true
+			enabled = true
+			allowed_cidrs = ["0.0.0.0/0"]
 		}
 	}
 	service_config = {
-		disksize	= 25
-		flavor		= "SCS-2V-4-50n"
-		region		= "dus2"
+		disksize = 25
+		flavor   = "SCS-2V-4-50n"
+		region   = "dus2"
 	}
 }
 `, resourceNameSource, resourceNameRecovery),
@@ -517,37 +574,45 @@ resource "sys11dbaas_database" "recovery_source" {
 	name = "%s"
 	application_config = {
 		instances = 1
-		type			= "postgresql"
-		version		= 17.4
-		password	= "test_test_test_test"
+		type      = "postgresql"
+		version   = 17.4
+		password  = "test_test_test_test"
+		private_networking = {
+			enabled = false
+		}
 		public_networking = {
 			enabled	= true
+			allowed_cidrs = ["0.0.0.0/0"]
 		}
 	}
 	service_config = {
-		disksize	= 25
-		flavor		= "SCS-2V-4-50n"
-		region		= "dus2"
+		disksize = 25
+		flavor   = "SCS-2V-4-50n"
+		region   = "dus2"
 	}
 }
 resource "sys11dbaas_database" "recovery" {
 	name = "%s"
 	application_config = {
 		instances = 1
-		type			= "postgresql"
-		version		= 17.4
-		password	= "test_test_test_test"
-		recovery	= {
-			source			= resource.sys11dbaas_database.recovery_source.uuid
+		type      = "postgresql"
+		version   = 17.4
+		password  = "test_test_test_test"
+		recovery = {
+			source = resource.sys11dbaas_database.recovery_source.uuid
+		}
+		private_networking = {
+			enabled = false
 		}
 		public_networking = {
 			enabled	= true
+			allowed_cidrs = ["0.0.0.0/0"]
 		}
 	}
 	service_config = {
-		disksize	= 25
-		flavor		= "SCS-2V-4-50n"
-		region		= "dus2"
+		disksize  = 25
+		flavor    = "SCS-2V-4-50n"
+		region    = "dus2"
 	}
 }
 `, resourceNameSource, resourceNameRecovery),
