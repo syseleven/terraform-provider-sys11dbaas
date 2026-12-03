@@ -366,6 +366,7 @@ resource "sys11dbaas_database" "test" {
 }
 
 func TestDatabaseResource_RegionFallback(t *testing.T) {
+	resourceName := acctest.RandomWithPrefix("region_fallback")
 	testAccProviderConfig := func(defaultRegion string) string {
 		return fmt.Sprintf(`
 			provider "sys11dbaas" {
@@ -374,13 +375,13 @@ func TestDatabaseResource_RegionFallback(t *testing.T) {
 		`, defaultRegion)
 	}
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
-				Config: testAccProviderConfig("ham1") + `
+				Config: testAccProviderConfig("ham1") + fmt.Sprintf(`
 resource "sys11dbaas_database" "test" {
-	name = "test"
+	name = "%s-provider_region"
 	application_config = {
 		instances = 1
 		type      = "postgresql"
@@ -400,7 +401,7 @@ resource "sys11dbaas_database" "test" {
 		flavor     = "SCS-2V-4-50n"
 	}
 }
-				`,
+				`, resourceName),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("sys11dbaas_database.test", "service_config.region", "ham1"),
 				),
@@ -412,9 +413,9 @@ resource "sys11dbaas_database" "test" {
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
-				Config: testAccProviderConfig("ham1") + `
+				Config: testAccProviderConfig("ham1") + fmt.Sprintf(`
 resource "sys11dbaas_database" "test" {
-	name = "test"
+	name = "%s-resource_region"
 	application_config = {
 		instances = 1
 		type      = "postgresql"
@@ -435,7 +436,7 @@ resource "sys11dbaas_database" "test" {
 		flavor     = "SCS-2V-4-50n"
 	}
 }
-				`,
+				`, resourceName),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("sys11dbaas_database.test", "service_config.region", "dus2"),
 				),
@@ -447,9 +448,9 @@ resource "sys11dbaas_database" "test" {
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
-				Config: `
+				Config: fmt.Sprintf(`
 resource "sys11dbaas_database" "test" {
-	name = "test3"
+	name = "%s-missing_region"
 	application_config = {
 		instances = 1
 		type      = "postgresql"
@@ -469,7 +470,7 @@ resource "sys11dbaas_database" "test" {
 		flavor     = "SCS-2V-4-50n"
 	}
 }
-				`,
+				`, resourceName),
 				ExpectError: regexp.MustCompile("Missing Region Configuration"),
 			},
 		},
