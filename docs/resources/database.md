@@ -138,6 +138,9 @@ resource "sys11dbaas_database" "postgresql" {
 Required:
 
 - `instances` (Number) Node count of the database cluster.
+- `password` (String, Sensitive) Password for the admin user.
+- `private_networking` (Attributes) (see [below for nested schema](#nestedatt--application_config--private_networking))
+- `public_networking` (Attributes) (see [below for nested schema](#nestedatt--application_config--public_networking))
 - `type` (String) Type of the database. Currently only supports 'postgresql'.
 - `version` (String) Minor version of PostgreSQL.
 
@@ -145,29 +148,19 @@ Optional:
 
 - `features` (Map of String) Feature for PostgreSQL database.
 - `parameters` (Attributes) (see [below for nested schema](#nestedatt--application_config--parameters))
-- `password` (String, Sensitive) Password for the admin user.
-- `private_networking` (Attributes) (see [below for nested schema](#nestedatt--application_config--private_networking))
-- `public_networking` (Attributes) (see [below for nested schema](#nestedatt--application_config--public_networking))
 - `recovery` (Attributes) (see [below for nested schema](#nestedatt--application_config--recovery))
 - `scheduled_backups` (Attributes) Scheduled backups policy for the database. (see [below for nested schema](#nestedatt--application_config--scheduled_backups))
-
-<a id="nestedatt--application_config--parameters"></a>
-### Nested Schema for `application_config.parameters`
-
-Optional:
-
-- `log_connections` (Boolean)
-- `log_disconnections` (Boolean)
-- `max_connections` (Number)
-
 
 <a id="nestedatt--application_config--private_networking"></a>
 ### Nested Schema for `application_config.private_networking`
 
+Required:
+
+- `enabled` (Boolean) Set to true, when private networking should be enabled.
+
 Optional:
 
 - `allowed_cidrs` (List of String) List of IP addresses, that should be allowed to connect to the database via private networking.
-- `enabled` (Boolean) Set to true, when private networking should be enabled.
 - `shared_subnet_cidr` (String) The subnet cidr for the shared network. Make sure this does not collide with other subnets you already use in your project.
 
 Read-Only:
@@ -181,15 +174,28 @@ Read-Only:
 <a id="nestedatt--application_config--public_networking"></a>
 ### Nested Schema for `application_config.public_networking`
 
+Required:
+
+- `enabled` (Boolean) Set to true, when public networking should be enabled.
+
 Optional:
 
 - `allowed_cidrs` (List of String) List of IP addresses, that should be allowed to connect to the database via public networking.
-- `enabled` (Boolean) Set to true, when public networking should be enabled.
 
 Read-Only:
 
 - `hostname` (String) DNS name of the database in the format uuid.postgresql.syseleven.services.
 - `ip_address` (String) Public IP address of the database. It will be 'pending' if no address has been assigned yet.
+
+
+<a id="nestedatt--application_config--parameters"></a>
+### Nested Schema for `application_config.parameters`
+
+Optional:
+
+- `log_connections` (Boolean)
+- `log_disconnections` (Boolean)
+- `max_connections` (Number)
 
 
 <a id="nestedatt--application_config--recovery"></a>
