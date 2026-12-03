@@ -18,11 +18,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
@@ -275,15 +273,16 @@ func (r *DatabaseResource) Configure(_ context.Context, req resource.ConfigureRe
 
 func (r DatabaseResource) ConfigValidators(ctx context.Context) []resource.ConfigValidator {
 	return []resource.ConfigValidator{
+		// ensure at least one set of network configuration is set
 		resourcevalidator.AtLeastOneOf(
-			path.MatchRoot("application_config").AtName("public_networking"),
-			path.MatchRoot("application_config").AtName("private_networking"),
+			path.MatchRoot("application_config").AtName("public_networking").AtName("allowed_cidrs"),
+			path.MatchRoot("application_config").AtName("private_networking").AtName("allowed_cidrs"),
 			path.MatchRoot("service_config").AtName("remote_ips"),
 		),
+		// only legacy way of specifying public networking or regular way is allowed
 		resourcevalidator.Conflicting(
 			path.MatchRoot("service_config").AtName("remote_ips"),
-
-			path.MatchRoot("application_config").AtName("public_networking"),
+			path.MatchRoot("application_config").AtName("public_networking").AtName("allowed_cidrs"),
 		),
 
 		// only one recovery target is allowed
@@ -878,15 +877,11 @@ func schemaV0(ctx context.Context) schema.Schema {
 						},
 					},
 					"password": schema.StringAttribute{
-						Optional:    true,
-						Computed:    true,
+						Required:    true,
 						Sensitive:   true,
 						Description: "Password for the admin user.",
 						Validators: []validator.String{
 							stringvalidator.LengthAtLeast(16),
-						},
-						PlanModifiers: []planmodifier.String{
-							stringplanmodifier.UseStateForUnknown(),
 						},
 					},
 					"recovery": schema.SingleNestedAttribute{
@@ -932,9 +927,6 @@ func schemaV0(ctx context.Context) schema.Schema {
 									int64validator.Between(7, 90),
 								},
 								Default: int64default.StaticInt64(7),
-								PlanModifiers: []planmodifier.Int64{
-									int64planmodifier.UseStateForUnknown(),
-								},
 							},
 							"schedule": schema.SingleNestedAttribute{
 								Attributes: map[string]schema.Attribute{
@@ -1025,24 +1017,16 @@ func schemaV0(ctx context.Context) schema.Schema {
 					"private_networking": schema.SingleNestedAttribute{
 						Attributes: map[string]schema.Attribute{
 							"enabled": schema.BoolAttribute{
-								Optional:    true,
-								Computed:    true,
+								Required:    true,
 								Description: "Set to true, when private networking should be enabled.",
-								Default:     booldefault.StaticBool(true),
-								PlanModifiers: []planmodifier.Bool{
-									boolplanmodifier.UseStateForUnknown(),
-								},
 							},
 							"allowed_cidrs": schema.ListAttribute{
 								ElementType: types.StringType,
 								Optional:    true,
-								Computed:    true,
 								Description: "List of IP addresses, that should be allowed to connect to the database via private networking.",
-								PlanModifiers: []planmodifier.List{
-									listplanmodifier.UseStateForUnknown(),
-								},
 							},
 							"hostname": schema.StringAttribute{
+								//Read only
 								Computed:    true,
 								Description: "DNS name of the database in the format uuid.postgresql-private.syseleven.services.",
 								PlanModifiers: []planmodifier.String{
@@ -1050,6 +1034,7 @@ func schemaV0(ctx context.Context) schema.Schema {
 								},
 							},
 							"ip_address": schema.StringAttribute{
+								//Read only
 								Computed:    true,
 								Description: "Private IP address of the database. It will be 'pending' if no address has been assigned yet.",
 								PlanModifiers: []planmodifier.String{
@@ -1059,13 +1044,16 @@ func schemaV0(ctx context.Context) schema.Schema {
 							"shared_subnet_cidr": schema.StringAttribute{
 								Optional:    true,
 								Computed:    true,
-								Default:     stringdefault.StaticString("10.240.0.0/24"),
 								Description: "The subnet cidr for the shared network. Make sure this does not collide with other subnets you already use in your project.",
+								// default exists because we set this value in the API if no value is given.
+								// if we don't set this default and no value is given by the user the provider would run into an error because it did not expect this attribute to be set after creation
+								// we can't use regular default value because we need conditional defaults otherwise the provider produces inconsistent results when private networking is disabled
 								PlanModifiers: []planmodifier.String{
-									stringplanmodifier.UseStateForUnknown(),
+									&defaultPrivateSubnetCidrModyfier{},
 								},
 							},
 							"shared_subnet_id": schema.StringAttribute{
+								//Read only
 								Computed:    true,
 								Description: "Openstack ID of the shared subnet.",
 								PlanModifiers: []planmodifier.String{
@@ -1073,6 +1061,7 @@ func schemaV0(ctx context.Context) schema.Schema {
 								},
 							},
 							"shared_network_id": schema.StringAttribute{
+								//Read only
 								Computed:    true,
 								Description: "Openstack ID of the shared network.",
 								PlanModifiers: []planmodifier.String{
@@ -1080,33 +1069,23 @@ func schemaV0(ctx context.Context) schema.Schema {
 								},
 							},
 						},
-						Optional: true,
-						Computed: true,
-						PlanModifiers: []planmodifier.Object{
-							objectplanmodifier.UseStateForUnknown(),
-						},
+						Required: true,
 					},
 					"public_networking": schema.SingleNestedAttribute{
 						Attributes: map[string]schema.Attribute{
 							"enabled": schema.BoolAttribute{
-								Optional:    true,
-								Computed:    true,
+								Required:    true,
 								Description: "Set to true, when public networking should be enabled.",
-								Default:     booldefault.StaticBool(false),
-								PlanModifiers: []planmodifier.Bool{
-									boolplanmodifier.UseStateForUnknown(),
-								},
 							},
 							"allowed_cidrs": schema.ListAttribute{
 								ElementType: types.StringType,
 								Optional:    true,
+								// Computed because we potentially set this automatically based on legacy remote_ips config
 								Computed:    true,
 								Description: "List of IP addresses, that should be allowed to connect to the database via public networking.",
-								PlanModifiers: []planmodifier.List{
-									listplanmodifier.UseStateForUnknown(),
-								},
 							},
 							"hostname": schema.StringAttribute{
+								//Read only
 								Computed:    true,
 								Description: "DNS name of the database in the format uuid.postgresql.syseleven.services.",
 								PlanModifiers: []planmodifier.String{
@@ -1114,37 +1093,38 @@ func schemaV0(ctx context.Context) schema.Schema {
 								},
 							},
 							"ip_address": schema.StringAttribute{
+								//Read only
 								Computed:    true,
 								Description: "Public IP address of the database. It will be 'pending' if no address has been assigned yet.",
 								PlanModifiers: []planmodifier.String{
-									stringplanmodifier.UseStateForUnknown(),
+									stringplanmodifier.UseNonNullStateForUnknown(),
 								},
 							},
 						},
-						Optional:   true,
-						Computed:   true,
+						Required:   true,
 						Validators: []validator.Object{},
 						PlanModifiers: []planmodifier.Object{
 							&allowedCidrModifier{},
-							objectplanmodifier.UseStateForUnknown(),
 						},
 					},
 				},
 				Required: true,
 			},
 			"created_at": schema.StringAttribute{
+				//Read only
 				CustomType:  timetypes.RFC3339Type{},
 				Computed:    true,
 				Description: "Date when the database was created.",
 				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
+					stringplanmodifier.UseNonNullStateForUnknown(),
 				},
 			},
 			"created_by": schema.StringAttribute{
+				//Read only
 				Computed:    true,
 				Description: "Initial creator of the database.",
 				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
+					stringplanmodifier.UseNonNullStateForUnknown(),
 				},
 			},
 			"description": schema.StringAttribute{
@@ -1154,25 +1134,18 @@ func schemaV0(ctx context.Context) schema.Schema {
 				Validators: []validator.String{
 					stringvalidator.LengthBetween(0, 128),
 				},
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
 				Default: stringdefault.StaticString(""),
 			},
 			"last_modified_at": schema.StringAttribute{
+				//Read only
 				CustomType:  timetypes.RFC3339Type{},
 				Computed:    true,
 				Description: "Date when the database was last modified.",
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
 			},
 			"last_modified_by": schema.StringAttribute{
+				//Read only
 				Computed:    true,
 				Description: "User who last changed the database.",
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
 			},
 			"name": schema.StringAttribute{
 				Required:    true,
@@ -1236,7 +1209,8 @@ func schemaV0(ctx context.Context) schema.Schema {
 						Description:        "List of IP addresses, that should be allowed to connect to the database.",
 					},
 					"region": schema.StringAttribute{
-						Optional:    true,
+						Optional: true,
+						// Computed because we potentially set this automatically for the user based on the provider config
 						Computed:    true,
 						Description: "Region for the database. If omitted the provider region will be used instead.",
 						Validators: []validator.String{
@@ -1253,31 +1227,26 @@ func schemaV0(ctx context.Context) schema.Schema {
 				Required: true,
 			},
 			"status": schema.StringAttribute{
+				//Read only
 				Computed:    true,
 				Description: "Overall status of the database.",
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
 			},
 			"phase": schema.StringAttribute{
+				//Read only
 				Computed:    true,
 				Description: "Detailed status of the database.",
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
 			},
 			"resource_status": schema.StringAttribute{
+				//Read only
 				Computed:    true,
 				Description: "Sync status of the database.",
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
 			},
 			"uuid": schema.StringAttribute{
+				//Read only
 				Computed:    true,
 				Description: "UUID of the database.",
 				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
+					stringplanmodifier.UseNonNullStateForUnknown(),
 				},
 			},
 		},
@@ -1439,6 +1408,7 @@ func psqlGetResponseToModel(ctx context.Context, db database.PostgreSQLGetRespon
 		applicationConfig.Parameters = objectValue
 	}
 
+	// Set refreshed Read only Attributes to State
 	model.Uuid = types.StringValue(db.Uuid)
 	model.Name = types.StringValue(db.Name)
 	model.Description = types.StringPointerValue(db.Description)
@@ -1502,6 +1472,41 @@ func (m *allowedCidrModifier) Description(context.Context) string {
 
 func (m *allowedCidrModifier) MarkdownDescription(context.Context) string {
 	return "Activates public_networking if legacy remote_ips is specified."
+}
+
+type defaultPrivateSubnetCidrModyfier struct{}
+
+func (m *defaultPrivateSubnetCidrModyfier) PlanModifyString(ctx context.Context, req planmodifier.StringRequest, resp *planmodifier.StringResponse) {
+	var defaultPrivateSubnetCidr string = "10.240.0.0/24"
+	var applicationConfigData ApplicationConfigModel
+	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root("application_config"), &applicationConfigData)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	var privateNetworkingData PrivateNetworkingModel
+	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root("application_config").AtName("private_networking"), &privateNetworkingData)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// Do nothing if private Networking isn't enabled
+	if privateNetworkingData.Enabled.IsUnknown() || !privateNetworkingData.Enabled.ValueBool() {
+		return
+	}
+
+	// Set default if shared subnet CIDR isn't set
+	if privateNetworkingData.SharedSubnetCIDR.IsNull() || privateNetworkingData.SharedSubnetCIDR.IsUnknown() {
+		resp.PlanValue = types.StringValue(defaultPrivateSubnetCidr)
+	}
+}
+
+func (m *defaultPrivateSubnetCidrModyfier) Description(context.Context) string {
+	return "Sets default shared subnet CIDR when private networking is enabled and no value is defined."
+}
+
+func (m *defaultPrivateSubnetCidrModyfier) MarkdownDescription(context.Context) string {
+	return "Sets default shared subnet CIDR when private networking is enabled and no value is defined."
 }
 
 func optionalBoolToPostgresString(value *bool) *string {
