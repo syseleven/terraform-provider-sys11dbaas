@@ -179,12 +179,11 @@ func (m ApplicationConfigModel) AttributeTypes() map[string]attr.Type {
 }
 
 type ServiceConfigModel struct {
-	Disksize          types.Int64         `tfsdk:"disksize"`
-	Flavor            types.String        `tfsdk:"flavor"`
-	MaintenanceWindow types.Object        `tfsdk:"maintenance_window"`
-	Region            types.String        `tfsdk:"region"`
-	RemoteIps         basetypes.ListValue `tfsdk:"remote_ips"`
-	ServiceConfigType types.String        `tfsdk:"type"`
+	Disksize          types.Int64  `tfsdk:"disksize"`
+	Flavor            types.String `tfsdk:"flavor"`
+	MaintenanceWindow types.Object `tfsdk:"maintenance_window"`
+	Region            types.String `tfsdk:"region"`
+	ServiceConfigType types.String `tfsdk:"type"`
 }
 
 func (m ServiceConfigModel) AttributeTypes() map[string]attr.Type {
@@ -193,9 +192,6 @@ func (m ServiceConfigModel) AttributeTypes() map[string]attr.Type {
 		"flavor":   types.StringType,
 		"maintenance_window": types.ObjectType{
 			AttrTypes: MaintenanceWindowModel{}.AttributeTypes(),
-		},
-		"remote_ips": types.ListType{
-			ElemType: types.StringType,
 		},
 		"region": types.StringType,
 		"type":   types.StringType,
@@ -275,15 +271,10 @@ func (r *DatabaseResource) Configure(_ context.Context, req resource.ConfigureRe
 
 func (r DatabaseResource) ConfigValidators(ctx context.Context) []resource.ConfigValidator {
 	return []resource.ConfigValidator{
+		// ensure at least one set of network configuration is set
 		resourcevalidator.AtLeastOneOf(
 			path.MatchRoot("application_config").AtName("public_networking"),
 			path.MatchRoot("application_config").AtName("private_networking"),
-			path.MatchRoot("service_config").AtName("remote_ips"),
-		),
-		resourcevalidator.Conflicting(
-			path.MatchRoot("service_config").AtName("remote_ips"),
-
-			path.MatchRoot("application_config").AtName("public_networking"),
 		),
 
 		// only one recovery target is allowed
@@ -1118,7 +1109,6 @@ func schemaV0(ctx context.Context) schema.Schema {
 						Computed:   true,
 						Validators: []validator.Object{},
 						PlanModifiers: []planmodifier.Object{
-							&allowedCidrModifier{},
 							objectplanmodifier.UseStateForUnknown(),
 						},
 					},
@@ -1216,12 +1206,6 @@ func schemaV0(ctx context.Context) schema.Schema {
 						PlanModifiers: []planmodifier.Object{
 							objectplanmodifier.UseStateForUnknown(),
 						},
-					},
-					"remote_ips": schema.ListAttribute{
-						ElementType:        types.StringType,
-						Optional:           true,
-						DeprecationMessage: "This field will be removed in the next major version. Migrate to allowed cidrs in public networking.",
-						Description:        "List of IP addresses, that should be allowed to connect to the database.",
 					},
 					"region": schema.StringAttribute{
 						Optional: true,
@@ -1383,25 +1367,6 @@ func psqlGetResponseToModel(ctx context.Context, db database.PostgreSQLGetRespon
 		diags.Append(conversionDiags...)
 		applicationConfig.PublicNetworking = objectValue
 
-		tflog.Debug(ctx, "response contains public networking, should be wrapped into remote_ips or public_networking.allowed_cidrs")
-
-		// In case the user still provides remote ips instead of a networking block populate this in addition to public networking.
-		if !model.ServiceConfig.IsNull() {
-			var planServiceConfig ServiceConfigModel
-			planDiags := model.ServiceConfig.As(ctx, &planServiceConfig, basetypes.ObjectAsOptions{})
-			diags.Append(planDiags...)
-			if diags.HasError() {
-				return diags
-			}
-			if !planServiceConfig.RemoteIps.IsUnknown() && !planServiceConfig.RemoteIps.IsNull() {
-				tflog.Debug(ctx, "wrapping public allowed cidrs into remote_ips")
-				serviceConfig.RemoteIps = publicAllowedCidrs
-			} else {
-				serviceConfig.RemoteIps = types.ListNull(types.StringType)
-			}
-		} else {
-			serviceConfig.RemoteIps = types.ListNull(types.StringType)
-		}
 	} else {
 		applicationConfig.PublicNetworking = types.ObjectNull(PublicNetworkingModel{}.AttributeTypes())
 	}
@@ -1450,43 +1415,6 @@ func psqlGetResponseToModel(ctx context.Context, db database.PostgreSQLGetRespon
 	tflog.Debug(ctx, "Converted api read response to model")
 
 	return diags
-}
-
-type allowedCidrModifier struct{}
-
-func (m *allowedCidrModifier) PlanModifyObject(ctx context.Context, req planmodifier.ObjectRequest, resp *planmodifier.ObjectResponse) {
-	var serviceConfigData ServiceConfigModel
-	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Empty().AtName("service_config"), &serviceConfigData)...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	if serviceConfigData.RemoteIps.IsNull() || serviceConfigData.RemoteIps.IsUnknown() {
-		return
-	}
-
-	publicNetworking := PublicNetworkingModel{
-		Enabled:      types.BoolValue(true),
-		AllowedCIDRs: serviceConfigData.RemoteIps,
-		Hostname:     types.StringUnknown(),
-		IPAddress:    types.StringUnknown(),
-	}
-
-	objectValue, conversionDiags := types.ObjectValueFrom(ctx, publicNetworking.AttributeTypes(), publicNetworking)
-	resp.Diagnostics.Append(conversionDiags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	resp.PlanValue = objectValue
-}
-
-func (m *allowedCidrModifier) Description(context.Context) string {
-	return "Activates public_networking if legacy remote_ips is specified."
-}
-
-func (m *allowedCidrModifier) MarkdownDescription(context.Context) string {
-	return "Activates public_networking if legacy remote_ips is specified."
 }
 
 func optionalBoolToPostgresString(value *bool) *string {
