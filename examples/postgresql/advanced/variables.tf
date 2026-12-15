@@ -72,7 +72,7 @@ variable "db_backup_hour" {
   default = 4
 }
 
-variable "db_remote_ips" {
+variable "allowed_public_networking_cidrs" {
   type    = list(string)
   default = ["0.0.0.0/0"]
 }

@@ -17,11 +17,14 @@ resource "sys11dbaas_database" "db" {
         hour = var.db_backup_hour
       }
     }
+    public_networking = {
+      enabled       = true
+      allowed_cidrs = var.allowed_public_networking_cidrs
+    }
   }
   service_config = {
-    disksize   = var.db_disk_size
-    flavor     = var.db_flavor
-    region     = var.region
-    remote_ips = var.db_remote_ips
+    disksize = var.db_disk_size
+    flavor   = var.db_flavor
+    region   = var.region
   }
 }
