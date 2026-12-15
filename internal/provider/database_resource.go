@@ -18,16 +18,15 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
@@ -356,6 +355,12 @@ func (r *DatabaseResource) Read(ctx context.Context, req resource.ReadRequest, r
 		return
 	}
 
+	diags = removeUnsetNetworkingBlocksDuringRead(ctx, req.State, &state)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	// Set refreshed state
 	diags = resp.State.Set(ctx, state)
 	resp.Diagnostics.Append(diags...)
@@ -585,6 +590,12 @@ func (r *DatabaseResource) Create(ctx context.Context, req resource.CreateReques
 		return
 	}
 
+	diags = removeUnsetNetworkingBlocks(ctx, req.Config, &plan)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	diags = resp.State.Set(ctx, plan)
 	resp.Diagnostics.Append(diags...)
 }
@@ -627,7 +638,7 @@ func (r *DatabaseResource) Update(ctx context.Context, req resource.UpdateReques
 	}
 
 	var privateNetworking *database.PostgreSQLPrivateNetworking
-	if !applicationConfig.PrivateNetworking.IsUnknown() {
+	if !applicationConfig.PrivateNetworking.IsUnknown() && !applicationConfig.PrivateNetworking.IsNull() {
 		var privateNetworkingModel PrivateNetworkingModel
 		diags = applicationConfig.PrivateNetworking.As(ctx, &privateNetworkingModel, basetypes.ObjectAsOptions{})
 		resp.Diagnostics.Append(diags...)
@@ -660,7 +671,7 @@ func (r *DatabaseResource) Update(ctx context.Context, req resource.UpdateReques
 	}
 
 	var publicNetworking *database.PostgreSQLPublicNetworking
-	if !applicationConfig.PublicNetworking.IsUnknown() {
+	if !applicationConfig.PublicNetworking.IsUnknown() && !applicationConfig.PublicNetworking.IsNull() {
 		var publicNetworkingModel PublicNetworkingModel
 		diags = applicationConfig.PublicNetworking.As(ctx, &publicNetworkingModel, basetypes.ObjectAsOptions{})
 		resp.Diagnostics.Append(diags...)
@@ -838,6 +849,12 @@ func (r *DatabaseResource) Update(ctx context.Context, req resource.UpdateReques
 		return
 	}
 
+	diags = removeUnsetNetworkingBlocks(ctx, req.Config, &plan)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	diags = resp.State.Set(ctx, plan)
 	resp.Diagnostics.Append(diags...)
 }
@@ -930,7 +947,7 @@ func schemaV0(ctx context.Context) schema.Schema {
 											int64validator.Between(0, 23),
 										},
 										PlanModifiers: []planmodifier.Int64{
-											int64planmodifier.UseStateForUnknown(),
+											int64planmodifier.UseNonNullStateForUnknown(),
 										},
 									},
 									"minute": schema.Int64Attribute{
@@ -941,7 +958,7 @@ func schemaV0(ctx context.Context) schema.Schema {
 											int64validator.Between(0, 59),
 										},
 										PlanModifiers: []planmodifier.Int64{
-											int64planmodifier.UseStateForUnknown(),
+											int64planmodifier.UseNonNullStateForUnknown(),
 										},
 									},
 								},
@@ -949,7 +966,7 @@ func schemaV0(ctx context.Context) schema.Schema {
 								Computed:    true,
 								Description: "Schedules for the backup policy.",
 								PlanModifiers: []planmodifier.Object{
-									objectplanmodifier.UseStateForUnknown(),
+									objectplanmodifier.UseNonNullStateForUnknown(),
 								},
 							},
 						},
@@ -957,7 +974,7 @@ func schemaV0(ctx context.Context) schema.Schema {
 						Computed:    true,
 						Description: "Scheduled backups policy for the database.",
 						PlanModifiers: []planmodifier.Object{
-							objectplanmodifier.UseStateForUnknown(),
+							objectplanmodifier.UseNonNullStateForUnknown(),
 						},
 					},
 					"type": schema.StringAttribute{
@@ -984,21 +1001,21 @@ func schemaV0(ctx context.Context) schema.Schema {
 								Optional: true,
 								Computed: true,
 								PlanModifiers: []planmodifier.Bool{
-									boolplanmodifier.UseStateForUnknown(),
+									boolplanmodifier.UseNonNullStateForUnknown(),
 								},
 							},
 							"log_disconnections": schema.BoolAttribute{
 								Optional: true,
 								Computed: true,
 								PlanModifiers: []planmodifier.Bool{
-									boolplanmodifier.UseStateForUnknown(),
+									boolplanmodifier.UseNonNullStateForUnknown(),
 								},
 							},
 							"max_connections": schema.Int64Attribute{
 								Optional: true,
 								Computed: true,
 								PlanModifiers: []planmodifier.Int64{
-									int64planmodifier.UseStateForUnknown(),
+									int64planmodifier.UseNonNullStateForUnknown(),
 								},
 							},
 						},
@@ -1012,63 +1029,57 @@ func schemaV0(ctx context.Context) schema.Schema {
 								Optional:    true,
 								Computed:    true,
 								Description: "Set to true, when private networking should be enabled.",
-								Default:     booldefault.StaticBool(true),
-								PlanModifiers: []planmodifier.Bool{
-									boolplanmodifier.UseStateForUnknown(),
-								},
 							},
 							"allowed_cidrs": schema.ListAttribute{
 								ElementType: types.StringType,
 								Optional:    true,
-								Computed:    true,
 								Description: "List of IP addresses, that should be allowed to connect to the database via private networking.",
-								PlanModifiers: []planmodifier.List{
-									listplanmodifier.UseStateForUnknown(),
-								},
 							},
 							"hostname": schema.StringAttribute{
+								//Read only
 								Computed:    true,
 								Description: "DNS name of the database in the format uuid.postgresql-private.syseleven.services.",
 								PlanModifiers: []planmodifier.String{
-									stringplanmodifier.UseStateForUnknown(),
+									stringplanmodifier.UseNonNullStateForUnknown(),
 								},
 							},
 							"ip_address": schema.StringAttribute{
+								//Read only
 								Computed:    true,
 								Description: "Private IP address of the database. It will be 'pending' if no address has been assigned yet.",
 								PlanModifiers: []planmodifier.String{
-									stringplanmodifier.UseStateForUnknown(),
+									stringplanmodifier.UseNonNullStateForUnknown(),
 								},
 							},
 							"shared_subnet_cidr": schema.StringAttribute{
 								Optional:    true,
 								Computed:    true,
-								Default:     stringdefault.StaticString("10.240.0.0/24"),
 								Description: "The subnet cidr for the shared network. Make sure this does not collide with other subnets you already use in your project.",
+								// default exists because we set this value in the API if no value is given.
+								// if we don't set this default and no value is given by the user the provider would run into an error because it did not expect this attribute to be set after creation
+								// we can't use regular default value because we need conditional defaults otherwise the provider produces inconsistent results when private networking is disabled
 								PlanModifiers: []planmodifier.String{
-									stringplanmodifier.UseStateForUnknown(),
+									&defaultPrivateSubnetCidrModyfier{},
 								},
 							},
 							"shared_subnet_id": schema.StringAttribute{
+								//Read only
 								Computed:    true,
 								Description: "Openstack ID of the shared subnet.",
 								PlanModifiers: []planmodifier.String{
-									stringplanmodifier.UseStateForUnknown(),
+									stringplanmodifier.UseNonNullStateForUnknown(),
 								},
 							},
 							"shared_network_id": schema.StringAttribute{
+								//Read only
 								Computed:    true,
 								Description: "Openstack ID of the shared network.",
 								PlanModifiers: []planmodifier.String{
-									stringplanmodifier.UseStateForUnknown(),
+									stringplanmodifier.UseNonNullStateForUnknown(),
 								},
 							},
 						},
 						Optional: true,
-						Computed: true,
-						PlanModifiers: []planmodifier.Object{
-							objectplanmodifier.UseStateForUnknown(),
-						},
 					},
 					"public_networking": schema.SingleNestedAttribute{
 						Attributes: map[string]schema.Attribute{
@@ -1076,41 +1087,31 @@ func schemaV0(ctx context.Context) schema.Schema {
 								Optional:    true,
 								Computed:    true,
 								Description: "Set to true, when public networking should be enabled.",
-								Default:     booldefault.StaticBool(false),
-								PlanModifiers: []planmodifier.Bool{
-									boolplanmodifier.UseStateForUnknown(),
-								},
 							},
 							"allowed_cidrs": schema.ListAttribute{
 								ElementType: types.StringType,
 								Optional:    true,
-								Computed:    true,
 								Description: "List of IP addresses, that should be allowed to connect to the database via public networking.",
-								PlanModifiers: []planmodifier.List{
-									listplanmodifier.UseStateForUnknown(),
-								},
 							},
 							"hostname": schema.StringAttribute{
+								//Read only
 								Computed:    true,
 								Description: "DNS name of the database in the format uuid.postgresql.syseleven.services.",
 								PlanModifiers: []planmodifier.String{
-									stringplanmodifier.UseStateForUnknown(),
+									stringplanmodifier.UseNonNullStateForUnknown(),
 								},
 							},
 							"ip_address": schema.StringAttribute{
+								//Read only
 								Computed:    true,
 								Description: "Public IP address of the database. It will be 'pending' if no address has been assigned yet.",
 								PlanModifiers: []planmodifier.String{
-									stringplanmodifier.UseStateForUnknown(),
+									stringplanmodifier.UseNonNullStateForUnknown(),
 								},
 							},
 						},
 						Optional:   true,
-						Computed:   true,
 						Validators: []validator.Object{},
-						PlanModifiers: []planmodifier.Object{
-							objectplanmodifier.UseStateForUnknown(),
-						},
 					},
 				},
 				Required: true,
@@ -1180,7 +1181,7 @@ func schemaV0(ctx context.Context) schema.Schema {
 								Computed:    true,
 								Description: "Day of week as a cron time (0=Sun, 1=Mon, ..., 6=Sat). If omitted, a random day will be used.",
 								PlanModifiers: []planmodifier.Int64{
-									int64planmodifier.UseStateForUnknown(),
+									int64planmodifier.UseNonNullStateForUnknown(),
 								},
 							},
 							"start_hour": schema.Int64Attribute{
@@ -1188,7 +1189,7 @@ func schemaV0(ctx context.Context) schema.Schema {
 								Computed:    true,
 								Description: "Hour when the maintenance window starts. If omitted, a random hour between 20 and 4 will be used.",
 								PlanModifiers: []planmodifier.Int64{
-									int64planmodifier.UseStateForUnknown(),
+									int64planmodifier.UseNonNullStateForUnknown(),
 								},
 							},
 							"start_minute": schema.Int64Attribute{
@@ -1196,7 +1197,7 @@ func schemaV0(ctx context.Context) schema.Schema {
 								Computed:    true,
 								Description: "Minute when the maintenance window starts. If omitted, a random minute will be used.",
 								PlanModifiers: []planmodifier.Int64{
-									int64planmodifier.UseStateForUnknown(),
+									int64planmodifier.UseNonNullStateForUnknown(),
 								},
 							},
 						},
@@ -1204,7 +1205,7 @@ func schemaV0(ctx context.Context) schema.Schema {
 						Computed:    true,
 						Description: "Maintenance window in UTC. This will be a time window for updates and maintenance. If omitted, a random window will be generated.",
 						PlanModifiers: []planmodifier.Object{
-							objectplanmodifier.UseStateForUnknown(),
+							objectplanmodifier.UseNonNullStateForUnknown(),
 						},
 					},
 					"region": schema.StringAttribute{
@@ -1250,6 +1251,114 @@ func schemaV0(ctx context.Context) schema.Schema {
 			},
 		},
 	}
+}
+
+// neccessary helper because our API always returns private/public networkig blocks
+// but Terraform really really can't handle it well when blocks are absent/null
+// in the configuration, but set in the state. It leads to all kinds of issues
+// and no workaround works well enough and introduces other issues/bugs
+// so the "cleanest" solution is to ignore networking blocks from the API if no
+// configuration for that networking type is set
+func removeUnsetNetworkingBlocks(ctx context.Context, cfg tfsdk.Config, plannedState *DatabaseModel) diag.Diagnostics {
+	var diags diag.Diagnostics
+
+	// should never be null or unknown, but it's not our job to fail if it is here, just skip
+	if plannedState.ApplicationConfig.IsNull() || plannedState.ApplicationConfig.IsUnknown() {
+		return nil
+	}
+
+	plannedApplicationConfig := ApplicationConfigModel{}
+	configuredApplicationConfig := ApplicationConfigModel{}
+
+	diags = plannedState.ApplicationConfig.As(ctx, &plannedApplicationConfig, basetypes.ObjectAsOptions{})
+	if diags.HasError() {
+		return diags
+	}
+
+	diags = cfg.GetAttribute(ctx, path.Root("application_config"), &configuredApplicationConfig)
+	if diags.HasError() {
+		return diags
+	}
+
+	privateNetworkingConfig := configuredApplicationConfig.PrivateNetworking
+	publicNetworkingConfig := configuredApplicationConfig.PublicNetworking
+
+	if privateNetworkingConfig.IsNull() || privateNetworkingConfig.IsUnknown() {
+		plannedApplicationConfig.PrivateNetworking = types.ObjectNull(PrivateNetworkingModel{}.AttributeTypes())
+	}
+	if publicNetworkingConfig.IsNull() || publicNetworkingConfig.IsUnknown() {
+		plannedApplicationConfig.PublicNetworking = types.ObjectNull(PublicNetworkingModel{}.AttributeTypes())
+	}
+
+	plannedState.ApplicationConfig, diags = types.ObjectValueFrom(ctx, plannedApplicationConfig.AttributeTypes(), plannedApplicationConfig)
+	return diags
+}
+
+// since we don't have local config as context during read operation
+// we identify based on previous state if we need to strip networking config
+func removeUnsetNetworkingBlocksDuringRead(ctx context.Context, previousState tfsdk.State, readResponse *DatabaseModel) diag.Diagnostics {
+	var diags diag.Diagnostics
+
+	// should never be null or unknown, but it's not our job to fail if it is here, just skip
+	if readResponse.ApplicationConfig.IsNull() || readResponse.ApplicationConfig.IsUnknown() {
+		return nil
+	}
+
+	previousStateModel := DatabaseModel{}
+	diags = previousState.Get(ctx, &previousStateModel)
+	if diags.HasError() {
+		return diags
+	}
+
+	readResponseApplicationConfig := ApplicationConfigModel{}
+	diags = readResponse.ApplicationConfig.As(ctx, &readResponseApplicationConfig, basetypes.ObjectAsOptions{})
+	if diags.HasError() {
+		return diags
+	}
+
+	previousStateApplicationConfig := ApplicationConfigModel{}
+	if previousStateModel.ApplicationConfig.IsNull() || previousStateModel.ApplicationConfig.IsUnknown() {
+		// if previousState is Null or Unknown we strip public/private networking config if it is disabled
+		// this assumes the practicioner has not set the config explicitly to disabled
+		// if the practitioner imports a database with explicitly disabled network config this breaks
+		if !readResponseApplicationConfig.PrivateNetworking.IsUnknown() && !readResponseApplicationConfig.PrivateNetworking.IsNull() {
+			readReponsePrivateNetworkingConfig := PrivateNetworkingModel{}
+			diags = readResponseApplicationConfig.PrivateNetworking.As(ctx, &readReponsePrivateNetworkingConfig, basetypes.ObjectAsOptions{})
+			if diags.HasError() {
+				return diags
+			}
+			if !readReponsePrivateNetworkingConfig.Enabled.ValueBool() {
+				readResponseApplicationConfig.PrivateNetworking = types.ObjectNull(PrivateNetworkingModel{}.AttributeTypes())
+			}
+		}
+		if !readResponseApplicationConfig.PublicNetworking.IsUnknown() && !readResponseApplicationConfig.PublicNetworking.IsNull() {
+			readReponsePublicNetworkingConfig := PublicNetworkingModel{}
+			diags = readResponseApplicationConfig.PublicNetworking.As(ctx, &readReponsePublicNetworkingConfig, basetypes.ObjectAsOptions{})
+			if diags.HasError() {
+				return diags
+			}
+			if !readReponsePublicNetworkingConfig.Enabled.ValueBool() {
+				readResponseApplicationConfig.PublicNetworking = types.ObjectNull(PublicNetworkingModel{}.AttributeTypes())
+			}
+		}
+	} else {
+		// if previousState exists we can strip private/public networking config based on if it was stripped before
+		diags = previousStateModel.ApplicationConfig.As(ctx, &previousStateApplicationConfig, basetypes.ObjectAsOptions{UnhandledNullAsEmpty: true})
+		if diags.HasError() {
+			return diags
+		}
+		privateNetworkingConfig := previousStateApplicationConfig.PrivateNetworking
+		publicNetworkingConfig := previousStateApplicationConfig.PublicNetworking
+		if privateNetworkingConfig.IsNull() || privateNetworkingConfig.IsUnknown() {
+			readResponseApplicationConfig.PrivateNetworking = types.ObjectNull(PrivateNetworkingModel{}.AttributeTypes())
+		}
+		if publicNetworkingConfig.IsNull() || publicNetworkingConfig.IsUnknown() {
+			readResponseApplicationConfig.PublicNetworking = types.ObjectNull(PublicNetworkingModel{}.AttributeTypes())
+		}
+	}
+
+	readResponse.ApplicationConfig, diags = types.ObjectValueFrom(ctx, readResponseApplicationConfig.AttributeTypes(), readResponseApplicationConfig)
+	return diags
 }
 
 func psqlGetResponseToModel(ctx context.Context, db database.PostgreSQLGetResponse, model *DatabaseModel) diag.Diagnostics {
@@ -1415,6 +1524,55 @@ func psqlGetResponseToModel(ctx context.Context, db database.PostgreSQLGetRespon
 	tflog.Debug(ctx, "Converted api read response to model")
 
 	return diags
+}
+
+type defaultPrivateSubnetCidrModyfier struct{}
+
+func (m *defaultPrivateSubnetCidrModyfier) PlanModifyString(ctx context.Context, req planmodifier.StringRequest, resp *planmodifier.StringResponse) {
+	var defaultPrivateSubnetCidr string = "10.240.0.0/24"
+	var applicationConfigData ApplicationConfigModel
+
+	// no default to set if value is already set
+	if !req.ConfigValue.IsNull() && !req.ConfigValue.IsUnknown() {
+		resp.PlanValue = req.ConfigValue
+		return
+	}
+
+	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root("application_config"), &applicationConfigData)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// do nothing if no private networking is configured
+	if applicationConfigData.PrivateNetworking.IsUnknown() || applicationConfigData.PrivateNetworking.IsNull() {
+		return
+	}
+
+	var privateNetworkingData PrivateNetworkingModel
+	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root("application_config").AtName("private_networking"), &privateNetworkingData)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// Do nothing if private Networking isn't enabled
+	if privateNetworkingData.Enabled.IsUnknown() || !privateNetworkingData.Enabled.ValueBool() {
+		// we have to set this explicitly to the config value ontherwise the default unknown value would trigger updates
+		resp.PlanValue = req.ConfigValue
+		return
+	}
+
+	// Set default if shared subnet CIDR isn't set
+	if privateNetworkingData.SharedSubnetCIDR.IsUnknown() {
+		resp.PlanValue = types.StringValue(defaultPrivateSubnetCidr)
+	}
+}
+
+func (m *defaultPrivateSubnetCidrModyfier) Description(context.Context) string {
+	return "Sets default shared subnet CIDR when private networking is enabled and no value is defined."
+}
+
+func (m *defaultPrivateSubnetCidrModyfier) MarkdownDescription(context.Context) string {
+	return "Sets default shared subnet CIDR when private networking is enabled and no value is defined."
 }
 
 func optionalBoolToPostgresString(value *bool) *string {
