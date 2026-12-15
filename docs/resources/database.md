@@ -39,12 +39,15 @@ resource "sys11dbaas_database" "postgresql" {
       shared_subnet_cidr = "10.245.0.0/24"
       allowed_cidrs      = ["10.10.50.0/24", "10.245.0.0/24"]
     }
+    public_networking = {
+      enabled       = true
+      allowed_cidrs = ["176.74.56.225/26"]
+    }
   }
   service_config = {
-    disksize   = 25
-    flavor     = "SCS-2V-4-50n"
-    region     = "dus2"
-    remote_ips = ["176.74.56.225/26"]
+    disksize = 25
+    flavor   = "SCS-2V-4-50n"
+    region   = "dus2"
   }
 }
 
