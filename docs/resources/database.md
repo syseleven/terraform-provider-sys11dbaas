@@ -138,6 +138,7 @@ resource "sys11dbaas_database" "postgresql" {
 Required:
 
 - `instances` (Number) Node count of the database cluster.
+- `password` (String, Sensitive) Password for the admin user.
 - `type` (String) Type of the database. Currently only supports 'postgresql'.
 - `version` (String) Minor version of PostgreSQL.
 
@@ -145,7 +146,6 @@ Optional:
 
 - `features` (Map of String) Feature for PostgreSQL database.
 - `parameters` (Attributes) (see [below for nested schema](#nestedatt--application_config--parameters))
-- `password` (String, Sensitive) Password for the admin user.
 - `private_networking` (Attributes) (see [below for nested schema](#nestedatt--application_config--private_networking))
 - `public_networking` (Attributes) (see [below for nested schema](#nestedatt--application_config--public_networking))
 - `recovery` (Attributes) (see [below for nested schema](#nestedatt--application_config--recovery))
@@ -239,7 +239,6 @@ Optional:
 
 - `maintenance_window` (Attributes) Maintenance window in UTC. This will be a time window for updates and maintenance. If omitted, a random window will be generated. (see [below for nested schema](#nestedatt--service_config--maintenance_window))
 - `region` (String) Region for the database. If omitted the provider region will be used instead.
-- `remote_ips` (List of String, Deprecated) List of IP addresses, that should be allowed to connect to the database.
 - `type` (String) Type of the service you want to create (default `database`)
 
 <a id="nestedatt--service_config--maintenance_window"></a>
