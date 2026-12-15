@@ -107,155 +107,6 @@ resource "sys11dbaas_database" "test" {
 	})
 }
 
-func TestDatabaseResourceWithNetworkMigration(t *testing.T) {
-	resourceName := acctest.RandomWithPrefix("migrate_network")
-	resource.ParallelTest(t, resource.TestCase{
-		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
-		Steps: []resource.TestStep{
-			// Create and Read testing
-			{
-				Config: providerConfig + fmt.Sprintf(`
-resource "sys11dbaas_database" "test" {
-  name = "%s"
-  application_config = {
-    instances = 1
-    type      = "postgresql"
-    version   = 17.4
-    password = "test_test_test_test"
-  }
-
-  service_config = {
-    disksize   = 25
-    flavor     = "SCS-2V-4-50n"
-    region     = "dus2"
-    remote_ips = ["0.0.0.0/0"]
-  }
-}
-`, resourceName),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("sys11dbaas_database.test", "name", resourceName),
-					resource.TestCheckResourceAttr("sys11dbaas_database.test", "application_config.instances", "1"),
-					resource.TestCheckResourceAttr("sys11dbaas_database.test", "application_config.type", "postgresql"),
-					resource.TestCheckResourceAttr("sys11dbaas_database.test", "application_config.version", "17.4"),
-					resource.TestCheckNoResourceAttr("sys11dbaas_database.test", "application_config.public_networking.#"),
-					resource.TestCheckResourceAttr("sys11dbaas_database.test", "service_config.remote_ips.0", "0.0.0.0/0"),
-					resource.TestCheckResourceAttr("sys11dbaas_database.test", "status", "ClusterIsReady"),
-
-					// Verify dynamic values have any value set in the state.
-					resource.TestCheckResourceAttrSet("sys11dbaas_database.test", "uuid"),
-					resource.TestCheckResourceAttrSet("sys11dbaas_database.test", "created_at"),
-					resource.TestCheckResourceAttrSet("sys11dbaas_database.test", "created_by"),
-					resource.TestCheckResourceAttrSet("sys11dbaas_database.test", "last_modified_at"),
-					resource.TestCheckResourceAttrSet("sys11dbaas_database.test", "last_modified_by"),
-				),
-			},
-			// Update and Read testing
-			{
-				Config: providerConfig + fmt.Sprintf(`
-resource "sys11dbaas_database" "test" {
-  name = "%s"
-  application_config = {
-    instances = 1
-    type      = "postgresql"
-    version = 17.4
-    password = "test_test_test_test"
-
-    public_networking = {
-        enabled = true
-        allowed_cidrs = ["0.0.0.0/0"]
-    }
-  }
-  	
-  service_config = {
-    disksize   = 25
-    flavor     = "SCS-2V-4-50n"
-    region     = "dus2"
-  }
-}
-`, resourceName),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("sys11dbaas_database.test", "application_config.public_networking.enabled", "true"),
-					resource.TestCheckResourceAttr("sys11dbaas_database.test", "application_config.public_networking.allowed_cidrs.0", "0.0.0.0/0"),
-					resource.TestCheckNoResourceAttr("sys11dbaas_database.test", "service_config.remote_ips"),
-					resource.TestCheckResourceAttr("sys11dbaas_database.test", "status", "ClusterIsReady"),
-				),
-			},
-			// Delete testing automatically occurs in TestCase
-		},
-	})
-}
-
-func TestDatabaseResourceWithLegacyNetworking(t *testing.T) {
-	resourceName := acctest.RandomWithPrefix("create_read")
-	resource.ParallelTest(t, resource.TestCase{
-		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
-		Steps: []resource.TestStep{
-			// Create and Read testing
-			{
-				Config: providerConfig + fmt.Sprintf(`
-resource "sys11dbaas_database" "test" {
-  name = "%s"
-  application_config = {
-    instances = 1
-    type      = "postgresql"
-    version   = 17.4
-    password = "test_test_test_test"
-  }
-
-  service_config = {
-    disksize   = 25
-    flavor     = "SCS-2V-4-50n"
-    region     = "dus2"
-    remote_ips = ["0.0.0.0/0"]
-  }
-}
-`, resourceName),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("sys11dbaas_database.test", "name", resourceName),
-					resource.TestCheckResourceAttr("sys11dbaas_database.test", "application_config.instances", "1"),
-					resource.TestCheckResourceAttr("sys11dbaas_database.test", "application_config.type", "postgresql"),
-					resource.TestCheckResourceAttr("sys11dbaas_database.test", "application_config.version", "17.4"),
-					resource.TestCheckResourceAttr("sys11dbaas_database.test", "service_config.remote_ips.0", "0.0.0.0/0"),
-					resource.TestCheckResourceAttr("sys11dbaas_database.test", "status", "ClusterIsReady"),
-
-					// Verify dynamic values have any value set in the state.
-					resource.TestCheckResourceAttrSet("sys11dbaas_database.test", "uuid"),
-					resource.TestCheckResourceAttrSet("sys11dbaas_database.test", "created_at"),
-					resource.TestCheckResourceAttrSet("sys11dbaas_database.test", "created_by"),
-					resource.TestCheckResourceAttrSet("sys11dbaas_database.test", "last_modified_at"),
-					resource.TestCheckResourceAttrSet("sys11dbaas_database.test", "last_modified_by"),
-				),
-			},
-			// Update and Read testing
-			{
-				Config: providerConfig + fmt.Sprintf(`
-resource "sys11dbaas_database" "test" {
-  name = "%s"
-  application_config = {
-    instances = 1
-    type      = "postgresql"
-    version = 17.4
-    password = "test_test_test_test"
-  }
-  	
-  service_config = {
-    disksize   = 25
-    flavor     = "SCS-2V-4-50n"
-    region     = "dus2"
-    remote_ips = ["1.1.1.1/32"]
-  }
-}
-`, resourceName),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("sys11dbaas_database.test", "service_config.remote_ips.0", "1.1.1.1/32"),
-					resource.TestCheckResourceAttr("sys11dbaas_database.test", "status", "ClusterIsReady"),
-				),
-			},
-			// Delete testing automatically occurs in TestCase
-		},
-	})
-}
-
 func TestDatabaseCheckCompatibilityWithRelease(t *testing.T) {
 	resourceName := acctest.RandomWithPrefix("release_compatibility")
 	resource.ParallelTest(t, resource.TestCase{
@@ -268,20 +119,23 @@ func TestDatabaseCheckCompatibilityWithRelease(t *testing.T) {
 				},
 				Config: providerConfig + fmt.Sprintf(`
 resource "sys11dbaas_database" "test" {
-  name = "%s"
-  application_config = {
-    instances = 1
-    type      = "postgresql"
-    version   = 17.4
-    password = "test_test_test_test"
-  }
+	name = "%s"
+	application_config = {
+		instances = 1
+		type      = "postgresql"
+		version   = 17.4
+		password  = "test_test_test_test"
+		public_networking = {
+			enabled       = true
+			allowed_cidrs = ["0.0.0.0/0"]
+		}
+	}
 
-  service_config = {
-    disksize   = 25
-    flavor     = "SCS-2V-4-50n"
-    region     = "dus2"
-    remote_ips = ["0.0.0.0/0"]
-  }
+	service_config = {
+		disksize   = 25
+		flavor     = "SCS-2V-4-50n"
+		region     = "dus2"
+	}
 }
 `, resourceName),
 				Check: resource.ComposeAggregateTestCheckFunc(
@@ -289,8 +143,7 @@ resource "sys11dbaas_database" "test" {
 					resource.TestCheckResourceAttr("sys11dbaas_database.test", "application_config.instances", "1"),
 					resource.TestCheckResourceAttr("sys11dbaas_database.test", "application_config.type", "postgresql"),
 					resource.TestCheckResourceAttr("sys11dbaas_database.test", "application_config.version", "17.4"),
-					resource.TestCheckNoResourceAttr("sys11dbaas_database.test", "service_config.public_networking"),
-					resource.TestCheckResourceAttr("sys11dbaas_database.test", "service_config.remote_ips.0", "0.0.0.0/0"),
+					resource.TestCheckResourceAttr("sys11dbaas_database.test", "application_config.public_networking.allowed_cidrs.0", "0.0.0.0/0"),
 					resource.TestCheckResourceAttr("sys11dbaas_database.test", "status", "ClusterIsReady"),
 
 					// Verify dynamic values have any value set in the state.
@@ -305,25 +158,28 @@ resource "sys11dbaas_database" "test" {
 				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 				Config: providerConfig + fmt.Sprintf(`
 resource "sys11dbaas_database" "test" {
-  name = "%s"
-  application_config = {
-    instances = 1
-    type      = "postgresql"
-    version = 17.4
-    password = "test_test_test_test"
-  }
-  	
-  service_config = {
-    disksize   = 25
-    flavor     = "SCS-2V-4-50n"
-    region     = "dus2"
-    remote_ips = ["1.1.1.1/32"]
-  }
+	name = "%s"
+	application_config = {
+		instances = 1
+		type      = "postgresql"
+		version   = 17.4
+		password  = "test_test_test_test"
+		public_networking = {
+			enabled       = true
+			allowed_cidrs = ["1.1.1.1/32"]
+		}
+	}
+		
+	service_config = {
+		disksize   = 25
+		flavor     = "SCS-2V-4-50n"
+		region     = "dus2"
+	}
 }
 `, resourceName),
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckNoResourceAttr("sys11dbaas_database.test", "service_config.public_networking"),
-					resource.TestCheckResourceAttr("sys11dbaas_database.test", "service_config.remote_ips.0", "1.1.1.1/32"),
+					resource.TestCheckNoResourceAttr("sys11dbaas_database.test", "service_config.remote_ips"),
+					resource.TestCheckResourceAttr("sys11dbaas_database.test", "application_config.public_networking.allowed_cidrs.0", "1.1.1.1/32"),
 					resource.TestCheckResourceAttr("sys11dbaas_database.test", "status", "ClusterIsReady"),
 				),
 			},
