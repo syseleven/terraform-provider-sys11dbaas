@@ -1530,21 +1530,34 @@ type defaultPrivateSubnetCidrModyfier struct{}
 
 func (m *defaultPrivateSubnetCidrModyfier) PlanModifyString(ctx context.Context, req planmodifier.StringRequest, resp *planmodifier.StringResponse) {
 	var defaultPrivateSubnetCidr string = "10.240.0.0/24"
-	var applicationConfigData ApplicationConfigModel
 
-	// no default to set if value is already set
-	if !req.ConfigValue.IsNull() && !req.ConfigValue.IsUnknown() {
+	// do nothing during destroy operation
+	if req.Plan.Raw.IsNull() {
+		return
+	}
+
+	// only set consider default when configValue == null, everything else -> early return
+	if !req.ConfigValue.IsNull() {
+		// we have to set this explicitly to the config value otherwise the default unknown value would continiously trigger updates
 		resp.PlanValue = req.ConfigValue
 		return
 	}
 
+	var applicationConfigData ApplicationConfigModel
 	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root("application_config"), &applicationConfigData)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
 	// do nothing if no private networking is configured
-	if applicationConfigData.PrivateNetworking.IsUnknown() || applicationConfigData.PrivateNetworking.IsNull() {
+	if applicationConfigData.PrivateNetworking.IsNull() {
+		// we have to set this explicitly to the config value otherwise the default unknown value would continiously trigger updates
+		resp.PlanValue = req.ConfigValue
+		return
+	}
+
+	// do nothing if no private networking is unknown
+	if applicationConfigData.PrivateNetworking.IsUnknown() {
 		return
 	}
 
@@ -1554,9 +1567,14 @@ func (m *defaultPrivateSubnetCidrModyfier) PlanModifyString(ctx context.Context,
 		return
 	}
 
-	// Do nothing if private Networking isn't enabled
-	if privateNetworkingData.Enabled.IsUnknown() || !privateNetworkingData.Enabled.ValueBool() {
-		// we have to set this explicitly to the config value ontherwise the default unknown value would trigger updates
+	// do nothing if enabled is unknown
+	if privateNetworkingData.Enabled.IsUnknown() {
+		return
+	}
+
+	// do nothing if private Networking isn't enabled
+	if !privateNetworkingData.Enabled.ValueBool() {
+		// we have to set this explicitly to the config value otherwise the default unknown value would continiously trigger updates
 		resp.PlanValue = req.ConfigValue
 		return
 	}
