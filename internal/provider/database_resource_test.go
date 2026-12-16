@@ -46,14 +46,9 @@ resource "sys11dbaas_database" "test" {
 					resource.TestCheckResourceAttr("sys11dbaas_database.test", "application_config.type", "postgresql"),
 					resource.TestCheckResourceAttr("sys11dbaas_database.test", "application_config.version", "17.4"),
 					resource.TestCheckResourceAttr("sys11dbaas_database.test", "application_config.public_networking.allowed_cidrs.0", "0.0.0.0/0"),
-					resource.TestCheckResourceAttr("sys11dbaas_database.test", "status", "ClusterIsReady"),
 
 					// Verify dynamic values have any value set in the state.
 					resource.TestCheckResourceAttrSet("sys11dbaas_database.test", "uuid"),
-					resource.TestCheckResourceAttrSet("sys11dbaas_database.test", "created_at"),
-					resource.TestCheckResourceAttrSet("sys11dbaas_database.test", "created_by"),
-					resource.TestCheckResourceAttrSet("sys11dbaas_database.test", "last_modified_at"),
-					resource.TestCheckResourceAttrSet("sys11dbaas_database.test", "last_modified_by"),
 				),
 			},
 			// ImportState testing
@@ -99,7 +94,7 @@ resource "sys11dbaas_database" "test" {
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("sys11dbaas_database.test", "application_config.public_networking.enabled", "true"),
 					resource.TestCheckResourceAttr("sys11dbaas_database.test", "application_config.public_networking.allowed_cidrs.0", "1.1.1.1/32"),
-					resource.TestCheckResourceAttr("sys11dbaas_database.test", "status", "ClusterIsReady"),
+					resource.TestCheckResourceAttrSet("sys11dbaas_database.test", "uuid"),
 				),
 			},
 			// Delete testing automatically occurs in TestCase
@@ -144,14 +139,9 @@ resource "sys11dbaas_database" "test" {
 					resource.TestCheckResourceAttr("sys11dbaas_database.test", "application_config.type", "postgresql"),
 					resource.TestCheckResourceAttr("sys11dbaas_database.test", "application_config.version", "17.4"),
 					resource.TestCheckResourceAttr("sys11dbaas_database.test", "application_config.public_networking.allowed_cidrs.0", "0.0.0.0/0"),
-					resource.TestCheckResourceAttr("sys11dbaas_database.test", "status", "ClusterIsReady"),
 
 					// Verify dynamic values have any value set in the state.
 					resource.TestCheckResourceAttrSet("sys11dbaas_database.test", "uuid"),
-					resource.TestCheckResourceAttrSet("sys11dbaas_database.test", "created_at"),
-					resource.TestCheckResourceAttrSet("sys11dbaas_database.test", "created_by"),
-					resource.TestCheckResourceAttrSet("sys11dbaas_database.test", "last_modified_at"),
-					resource.TestCheckResourceAttrSet("sys11dbaas_database.test", "last_modified_by"),
 				),
 			},
 			{
@@ -180,7 +170,7 @@ resource "sys11dbaas_database" "test" {
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckNoResourceAttr("sys11dbaas_database.test", "service_config.remote_ips"),
 					resource.TestCheckResourceAttr("sys11dbaas_database.test", "application_config.public_networking.allowed_cidrs.0", "1.1.1.1/32"),
-					resource.TestCheckResourceAttr("sys11dbaas_database.test", "status", "ClusterIsReady"),
+					resource.TestCheckResourceAttrSet("sys11dbaas_database.test", "uuid"),
 				),
 			},
 			// Delete testing automatically occurs in TestCase
@@ -333,7 +323,7 @@ resource "sys11dbaas_database" "recovery_source" {
 `, resourceNameSource),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("sys11dbaas_database.recovery_source", "name", resourceNameSource),
-					resource.TestCheckResourceAttr("sys11dbaas_database.recovery_source", "status", "ClusterIsReady"),
+					resource.TestCheckResourceAttrSet("sys11dbaas_database.recovery_source", "uuid"),
 				),
 			},
 			// Test conflicting target validation
@@ -442,7 +432,7 @@ resource "sys11dbaas_database" "recovery" {
 `, resourceNameSource, resourceNameRecovery),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("sys11dbaas_database.recovery", "name", resourceNameRecovery),
-					resource.TestCheckResourceAttr("sys11dbaas_database.recovery", "status", "ClusterIsReady"),
+					resource.TestCheckResourceAttrSet("sys11dbaas_database.recovery", "uuid"),
 				),
 			},
 			// Delete testing automatically occurs in TestCase

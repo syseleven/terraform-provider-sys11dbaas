@@ -126,13 +126,6 @@ resource "sys11dbaas_database" "postgresql" {
 
 ### Read-Only
 
-- `created_at` (String) Date when the database was created.
-- `created_by` (String) Initial creator of the database.
-- `last_modified_at` (String) Date when the database was last modified.
-- `last_modified_by` (String) User who last changed the database.
-- `phase` (String) Detailed status of the database.
-- `resource_status` (String) Sync status of the database.
-- `status` (String) Overall status of the database.
 - `uuid` (String) UUID of the database.
 
 <a id="nestedatt--application_config"></a>

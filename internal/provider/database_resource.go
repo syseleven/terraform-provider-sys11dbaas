@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/hashicorp/terraform-plugin-framework-timetypes/timetypes"
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/mapvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/resourcevalidator"
@@ -212,18 +211,11 @@ func (m PostgreSQLParametersModel) AttributeTypes() map[string]attr.Type {
 }
 
 type DatabaseModel struct {
-	ApplicationConfig types.Object      `tfsdk:"application_config"`
-	CreatedAt         timetypes.RFC3339 `tfsdk:"created_at"`
-	CreatedBy         types.String      `tfsdk:"created_by"`
-	Description       types.String      `tfsdk:"description"`
-	LastModifiedAt    timetypes.RFC3339 `tfsdk:"last_modified_at"`
-	LastModifiedBy    types.String      `tfsdk:"last_modified_by"`
-	Name              types.String      `tfsdk:"name"`
-	ServiceConfig     types.Object      `tfsdk:"service_config"`
-	Status            types.String      `tfsdk:"status"`
-	Phase             types.String      `tfsdk:"phase"`
-	ResourceStatus    types.String      `tfsdk:"resource_status"`
-	Uuid              types.String      `tfsdk:"uuid"`
+	ApplicationConfig types.Object `tfsdk:"application_config"`
+	Description       types.String `tfsdk:"description"`
+	Name              types.String `tfsdk:"name"`
+	ServiceConfig     types.Object `tfsdk:"service_config"`
+	Uuid              types.String `tfsdk:"uuid"`
 }
 
 // resource
@@ -1116,23 +1108,6 @@ func schemaV0(ctx context.Context) schema.Schema {
 				},
 				Required: true,
 			},
-			"created_at": schema.StringAttribute{
-				//Read only
-				CustomType:  timetypes.RFC3339Type{},
-				Computed:    true,
-				Description: "Date when the database was created.",
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseNonNullStateForUnknown(),
-				},
-			},
-			"created_by": schema.StringAttribute{
-				//Read only
-				Computed:    true,
-				Description: "Initial creator of the database.",
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseNonNullStateForUnknown(),
-				},
-			},
 			"description": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
@@ -1141,17 +1116,6 @@ func schemaV0(ctx context.Context) schema.Schema {
 					stringvalidator.LengthBetween(0, 128),
 				},
 				Default: stringdefault.StaticString(""),
-			},
-			"last_modified_at": schema.StringAttribute{
-				//Read only
-				CustomType:  timetypes.RFC3339Type{},
-				Computed:    true,
-				Description: "Date when the database was last modified.",
-			},
-			"last_modified_by": schema.StringAttribute{
-				//Read only
-				Computed:    true,
-				Description: "User who last changed the database.",
 			},
 			"name": schema.StringAttribute{
 				Required:    true,
@@ -1225,21 +1189,6 @@ func schemaV0(ctx context.Context) schema.Schema {
 					},
 				},
 				Required: true,
-			},
-			"status": schema.StringAttribute{
-				//Read only
-				Computed:    true,
-				Description: "Overall status of the database.",
-			},
-			"phase": schema.StringAttribute{
-				//Read only
-				Computed:    true,
-				Description: "Detailed status of the database.",
-			},
-			"resource_status": schema.StringAttribute{
-				//Read only
-				Computed:    true,
-				Description: "Sync status of the database.",
 			},
 			"uuid": schema.StringAttribute{
 				//Read only
@@ -1501,13 +1450,6 @@ func psqlGetResponseToModel(ctx context.Context, db database.PostgreSQLGetRespon
 	model.Uuid = types.StringValue(db.Uuid)
 	model.Name = types.StringValue(db.Name)
 	model.Description = types.StringPointerValue(db.Description)
-	model.Status = types.StringValue(db.Status)
-	model.Phase = types.StringValue(db.Phase)
-	model.ResourceStatus = types.StringValue(db.ResourceStatus)
-	model.CreatedBy = types.StringValue(db.CreatedBy)
-	model.CreatedAt = timetypes.NewRFC3339TimePointerValue(db.CreatedAt)
-	model.LastModifiedBy = types.StringValue(db.LastModifiedBy)
-	model.LastModifiedAt = timetypes.NewRFC3339TimePointerValue(db.LastModifiedAt)
 
 	var applicationConfigDiags diag.Diagnostics
 	model.ApplicationConfig, applicationConfigDiags = types.ObjectValueFrom(ctx, applicationConfig.AttributeTypes(), applicationConfig)
