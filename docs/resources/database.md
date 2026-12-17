@@ -59,10 +59,6 @@ output "db-uuid" {
   value = resource.sys11dbaas_database.postgresql.uuid
 }
 
-output "db-status" {
-  value = resource.sys11dbaas_database.postgresql.status
-}
-
 output "db-subnet-id" {
   value = resource.sys11dbaas_database.postgresql.application_config.private_networking.shared_subnet_id
 }
