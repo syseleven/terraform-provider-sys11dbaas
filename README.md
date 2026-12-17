@@ -2,13 +2,6 @@
 
 [[_TOC_]]
 
-## Generator
-
-This project was initially generated using [terraform-plugin-codegen-openapi](https://github.com/hashicorp/terraform-plugin-codegen-openapi)
-and [terraform-plugin-codegen-framework](https://github.com/hashicorp/terraform-plugin-codegen-framework)  
-However, i had to fix so much stuff by hand, i don't think those can ever be used again to add something to this provider.
-But feel free to try in a branch. I left the provider-spec file in the repo.
-
 ## Development
 
 Override the provider in your `~/.terraformrc` file:
